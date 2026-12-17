@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nolife Focus Hub</title>
+  <style>
+    :root {
+      --bg: #090d16;
+      --surface: rgba(17, 24, 39, 0.72);
+      --border: rgba(255, 255, 255, 0.09);
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --accent: #38bdf8;
+      --accent-glow: rgba(56, 189, 248, 0.35);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Thai", sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    #bg-canvas {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    .container {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 920px;
+      display: grid;
+      gap: 20px;
+    }
+
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 24px 28px;
+      background: var(--surface);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+    }
+
+    .clock-time {
+      font-size: clamp(2.2rem, 5vw, 3.4rem);
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      font-variant-numeric: tabular-nums;
+      color: var(--text);
+      text-shadow: 0 0 24px var(--accent-glow);
+    }
+
+    .clock-date {
+      color: var(--muted);
+      font-size: 0.95rem;
+      margin-top: 4px;
+    }
+
+    .theme-picker {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .theme-dot {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      border: 2px solid transparent;
+      cursor: pointer;
+      transition: transform 0.2s ease, border-color 0.2s ease;
+    }
+
+    .theme-dot:hover {
+      transform: scale(1.15);
+    }
+
+    .theme-dot.active {
+      border-color: #ffffff;
+      transform: scale(1.15);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 20px;
+    }
+
+    .card {
+      background: var(--surface);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 26px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .card-title {
+      font-size: 1.05rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: var(--text);
+    }
+
+    .badge {
+      font-size: 0.75rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--accent);
+      border: 1px solid var(--border);
+    }
+
+    /* Pomodoro */
+    .mode-tabs {
+      display: flex;
+      gap: 8px;
+      background: rgba(0, 0, 0, 0.25);
+      padding: 5px;
+      border-radius: 12px;
+    }
+
+    .mode-btn {
+      flex: 1;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .mode-btn.active {
+      background: var(--accent);
+      color: #090d16;
+      font-weight: 600;
+    }
+
+    .timer-display {
+      text-align: center;
+      font-size: 4rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.02em;
+      padding: 12px 0;
+    }
+
+    .progress-bar {
+      width: 100%;
+      height: 6px;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 100%;
+      background: var(--accent);
+      box-shadow: 0 0 12px var(--accent-glow);
+      transition: width 0.4s linear;
+    }
+
+    .timer-controls {
+      display: flex;
+      gap: 10px;
+    }
+
+    .btn {
+      flex: 1;
+      padding: 12px 16px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #090d16;
+      border-color: transparent;
+    }
+
+    .btn-primary:hover {
+      filter: brightness(1.1);
+      box-shadow: 0 0 20px var(--accent-glow);
+    }
+
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text);
+    }
+
+    .btn-secondary:hover {
+      background: rgba(255, 255, 255, 0.1);
+    }
+
+    /* Tasks */
+    .task-form {
+      display: flex;
+      gap: 8px;
+    }
+
+    .task-input {
+      flex: 1;
+      background: rgba(0, 0, 0, 0.3);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 11px 14px;
+      color: var(--text);
+      font-size: 0.92rem;
+      outline: none;
+      transition: border-color 0.2s ease;
+    }
+
+    .task-input:focus {
+      border-color: var(--accent);
+    }
+
+    .task-add {
+      padding: 0 18px;
+      border-radius: 12px;
+      border: none;
+      background: var(--accent);
+      color: #090d16;
+      font-weight: 700;
+      font-size: 1.1rem;
+      cursor: pointer;
+    }
+
+    .task-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 240px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+
+    .task-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 14px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      transition: background 0.2s ease;
+    }
+
+    .task-item:hover {
+      background: rgba(255, 255, 255, 0.07);
+    }
+
+    .task-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .task-check {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .task-text {
+      font-size: 0.92rem;
+      word-break: break-word;
+    }
+
+    .task-item.done .task-text {
+      text-decoration: line-through;
+      color: var(--muted);
+    }
+
+    .task-del {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 1rem;
+      padding: 4px 6px;
+      border-radius: 6px;
+    }
+
+    .task-del:hover {
+      color: #f87171;
+      background: rgba(248, 113, 113, 0.12);
+    }
+
+    .empty-state {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.88rem;
+      padding: 24px 0;
+    }
+
+    .footer {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.82rem;
+      margin-top: 4px;
+    }
+
+    .footer a {
+      color: var(--accent);
+      text-decoration: none;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="bg-canvas"></canvas>
+
+  <main class="container">
+    <header class="header">
+      <div>
+        <div class="clock-time" id="clock">00:00:00</div>
+        <div class="clock-date" id="date">Loading...</div>
+      </div>
+      <div class="theme-picker" aria-label="Theme color">
+        <button class="theme-dot active" style="background:#38bdf8" data-accent="#38bdf8" data-glow="rgba(56,189,248,0.35)" title="Cyan"></button>
+        <button class="theme-dot" style="background:#a78bfa" data-accent="#a78bfa" data-glow="rgba(167,139,250,0.35)" title="Violet"></button>
+        <button class="theme-dot" style="background:#34d399" data-accent="#34d399" data-glow="rgba(52,211,153,0.35)" title="Emerald"></button>
+        <button class="theme-dot" style="background:#fbbf24" data-accent="#fbbf24" data-glow="rgba(251,191,36,0.35)" title="Amber"></button>
+      </div>
+    </header>
+
+    <section class="grid">
+      <!-- Pomodoro Card -->
+      <div class="card">
+        <div class="card-title">
+          <span>Pomodoro Timer</span>
+          <span class="badge" id="timer-status">พร้อมเริ่ม</span>
+        </div>
+
+        <div class="mode-tabs">
+          <button class="mode-btn active" data-minutes="25">Focus 25m</button>
+          <button class="mode-btn" data-minutes="5">Break 5m</button>
+          <button class="mode-btn" data-minutes="15">Long 15m</button>
+        </div>
+
+        <div class="timer-display" id="timer-display">25:00</div>
+
+        <div class="progress-bar">
+          <div class="progress-fill" id="progress-fill"></div>
+        </div>
+
+        <div class="timer-controls">
+          <button class="btn btn-primary" id="start-btn">เริ่มจับเวลา</button>
+          <button class="btn btn-secondary" id="reset-btn">รีเซ็ต</button>
+        </div>
+      </div>
+
+      <!-- Task List Card -->
+      <div class="card">
+        <div class="card-title">
+          <span>Quick Tasks</span>
+          <span class="badge" id="task-count">0 งาน</span>
+        </div>
+
+        <form class="task-form" id="task-form">
+          <input type="text" class="task-input" id="task-input" placeholder="เพิ่มสิ่งที่ต้องทำ..." autocomplete="off" />
+          <button type="submit" class="task-add">+</button>
+        </form>
+
+        <ul class="task-list" id="task-list"></ul>
+      </div>
+    </section>
+
+    <footer class="footer">
+      Hosted on GitHub Pages · <a href="https://github.com/krkkrk11/krkkrk11.github.io" target="_blank" rel="noopener">krkkrk11/krkkrk11.github.io</a>
+    </footer>
+  </main>
+
+  <script>
+    // --- Live Clock ---
+    function updateClock() {
+      const now = new Date();
+      document.getElementById("clock").textContent = now.toLocaleTimeString("th-TH", {
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+        hour12: false
+      });
+      document.getElementById("date").textContent = now.toLocaleDateString("th-TH", {
+        weekday: "long",
+        year: "numeric",
+        month: "long",
+        day: "numeric"
+      });
+    }
+    updateClock();
+    setInterval(updateClock, 1000);
+
+    // --- Theme Picker ---
+    const dots = document.querySelectorAll(".theme-dot");
+    dots.forEach(dot => {
+      dot.addEventListener("click", () => {
+        dots.forEach(d => d.classList.remove("active"));
+        dot.classList.add("active");
+        document.documentElement.style.setProperty("--accent", dot.dataset.accent);
+        document.documentElement.style.setProperty("--accent-glow", dot.dataset.glow);
+      });
+    });
+
+    // --- Pomodoro Timer ---
+    let totalSeconds = 25 * 60;
+    let remainingSeconds = totalSeconds;
+    let timerId = null;
+
+    const timerDisplay = document.getElementById("timer-display");
+    const progressFill = document.getElementById("progress-fill");
+    const timerStatus = document.getElementById("timer-status");
+    const startBtn = document.getElementById("start-btn");
+    const resetBtn = document.getElementById("reset-btn");
+    const modeBtns = document.querySelectorAll(".mode-btn");
+
+    function renderTimer() {
+      const m = String(Math.floor(remainingSeconds / 60)).padStart(2, "0");
+      const s = String(remainingSeconds % 60).padStart(2, "0");
+      timerDisplay.textContent = `${m}:${s}`;
+      const pct = totalSeconds > 0 ? (remainingSeconds / totalSeconds) * 100 : 0;
+      progressFill.style.width = `${pct}%`;
+    }
+
+    function stopTimer() {
+      clearInterval(timerId);
+      timerId = null;
+      startBtn.textContent = "เริ่มจับเวลา";
+      timerStatus.textContent = "พักชั่วคราว";
+    }
+
+    startBtn.addEventListener("click", () => {
+      if (timerId) {
+        stopTimer();
+        return;
+      }
+      if (remainingSeconds <= 0) remainingSeconds = totalSeconds;
+      startBtn.textContent = "หยุดชั่วคราว";
+      timerStatus.textContent = "กำลังโฟกัส...";
+      timerId = setInterval(() => {
+        remainingSeconds--;
+        renderTimer();
+        if (remainingSeconds <= 0) {
+          clearInterval(timerId);
+          timerId = null;
+          startBtn.textContent = "เริ่มใหม่";
+          timerStatus.textContent = "ครบเวลาแล้ว!";
+        }
+      }, 1000);
+    });
+
+    resetBtn.addEventListener("click", () => {
+      clearInterval(timerId);
+      timerId = null;
+      remainingSeconds = totalSeconds;
+      startBtn.textContent = "เริ่มจับเวลา";
+      timerStatus.textContent = "พร้อมเริ่ม";
+      renderTimer();
+    });
+
+    modeBtns.forEach(btn => {
+      btn.addEventListener("click", () => {
+        modeBtns.forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        clearInterval(timerId);
+        timerId = null;
+        totalSeconds = Number(btn.dataset.minutes) * 60;
+        remainingSeconds = totalSeconds;
+        startBtn.textContent = "เริ่มจับเวลา";
+        timerStatus.textContent = "พร้อมเริ่ม";
+        renderTimer();
+      });
+    });
+
+    renderTimer();
+
+    // --- Quick Tasks (localStorage) ---
+    const STORAGE_KEY = "nolife_focus_tasks_v1";
+    let tasks = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+
+    const taskForm = document.getElementById("task-form");
+    const taskInput = document.getElementById("task-input");
+    const taskList = document.getElementById("task-list");
+    const taskCount = document.getElementById("task-count");
+
+    function saveTasks() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+    }
+
+    function renderTasks() {
+      const remaining = tasks.filter(t => !t.done).length;
+      taskCount.textContent = `${remaining} งานคงเหลือ`;
+
+      if (tasks.length === 0) {
+        taskList.innerHTML = `<li class="empty-state">ยังไม่มีรายการ — เพิ่มงานแรกด้านบนได้เลย</li>`;
+        return;
+      }
+
+      taskList.innerHTML = "";
+      tasks.forEach((task, index) => {
+        const li = document.createElement("li");
+        li.className = `task-item ${task.done ? "done" : ""}`;
+
+        const label = document.createElement("label");
+        label.className = "task-left";
+
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.className = "task-check";
+        checkbox.checked = task.done;
+        checkbox.addEventListener("change", () => {
+          tasks[index].done = checkbox.checked;
+          saveTasks();
+          renderTasks();
+        });
+
+        const span = document.createElement("span");
+        span.className = "task-text";
+        span.textContent = task.text;
+
+        label.appendChild(checkbox);
+        label.appendChild(span);
+
+        const delBtn = document.createElement("button");
+        delBtn.className = "task-del";
+        delBtn.textContent = "✕";
+        delBtn.title = "ลบ";
+        delBtn.addEventListener("click", () => {
+          tasks.splice(index, 1);
+          saveTasks();
+          renderTasks();
+        });
+
+        li.appendChild(label);
+        li.appendChild(delBtn);
+        taskList.appendChild(li);
+      });
+    }
+
+    taskForm.addEventListener("submit", e => {
+      e.preventDefault();
+      const text = taskInput.value.trim();
+      if (!text) return;
+      tasks.unshift({ text, done: false });
+      taskInput.value = "";
+      saveTasks();
+      renderTasks();
+    });
+
+    renderTasks();
+
+    // --- Interactive Particle Canvas ---
+    const canvas = document.getElementById("bg-canvas");
+    const ctx = canvas.getContext("2d");
+    let width, height, particles;
+    const mouse = { x: -999, y: -999 };
+
+    function resize() {
+      width = canvas.width = window.innerWidth;
+      height = canvas.height = window.innerHeight;
+      const count = Math.min(70, Math.floor((width * height) / 18000));
+      particles = Array.from({ length: count }, () => ({
+        x: Math.random() * width,
+        y: Math.random() * height,
+        vx: (Math.random() - 0.5) * 0.45,
+        vy: (Math.random() - 0.5) * 0.45,
+        r: Math.random() * 1.8 + 0.8
+      }));
+    }
+
+    window.addEventListener("resize", resize);
+    window.addEventListener("mousemove", e => {
+      mouse.x = e.clientX;
+      mouse.y = e.clientY;
+    });
+
+    function animate() {
+      ctx.clearRect(0, 0, width, height);
+      const accent = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim();
+
+      for (let i = 0; i < particles.length; i++) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+
+        if (p.x < 0 || p.x > width) p.vx *= -1;
+        if (p.y < 0 || p.y > height) p.vy *= -1;
+
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fillStyle = accent;
+        ctx.globalAlpha = 0.55;
+        ctx.fill();
+
+        for (let j = i + 1; j < particles.length; j++) {
+          const p2 = particles[j];
+          const dist = Math.hypot(p.x - p2.x, p.y - p2.y);
+          if (dist < 120) {
+            ctx.beginPath();
+            ctx.moveTo(p.x, p.y);
+            ctx.lineTo(p2.x, p2.y);
+            ctx.strokeStyle = accent;
+            ctx.globalAlpha = (1 - dist / 120) * 0.16;
+            ctx.stroke();
+          }
+        }
+
+        const mDist = Math.hypot(p.x - mouse.x, p.y - mouse.y);
+        if (mDist < 150) {
+          ctx.beginPath();
+          ctx.moveTo(p.x, p.y);
+          ctx.lineTo(mouse.x, mouse.y);
+          ctx.strokeStyle = accent;
+          ctx.globalAlpha = (1 - mDist / 150) * 0.35;
+          ctx.stroke();
+        }
+      }
+
+      ctx.globalAlpha = 1;
+      requestAnimationFrame(animate);
+    }
+
+    resize();
+    animate();
+  </script>
+</body>
+</html>
