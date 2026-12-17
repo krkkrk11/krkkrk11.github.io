@@ -130,6 +130,12 @@
       color: var(--text);
     }
 
+    .card-title-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
     .badge {
       font-size: 0.75rem;
       padding: 4px 10px;
@@ -137,6 +143,27 @@
       background: rgba(255, 255, 255, 0.06);
       color: var(--accent);
       border: 1px solid var(--border);
+    }
+
+    .sound-toggle {
+      font-size: 0.75rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text);
+      border: 1px solid var(--border);
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .sound-toggle:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .sound-toggle.muted {
+      color: var(--muted);
+      opacity: 0.7;
     }
 
     /* Pomodoro */
@@ -370,7 +397,10 @@
       <div class="card">
         <div class="card-title">
           <span>Pomodoro Timer</span>
-          <span class="badge" id="timer-status">พร้อมเริ่ม</span>
+          <div class="card-title-right">
+            <button type="button" class="sound-toggle" id="sound-toggle" title="เปิด/ปิดเสียงแจ้งเตือนและทดสอบเสียง">🔔 เสียงเปิด</button>
+            <span class="badge" id="timer-status">พร้อมเริ่ม</span>
+          </div>
         </div>
 
         <div class="mode-tabs">
@@ -443,6 +473,65 @@
       });
     });
 
+    // --- Web Audio Chime Notification ---
+    const SOUND_KEY = "nolife_focus_sound_v1";
+    let soundEnabled = JSON.parse(localStorage.getItem(SOUND_KEY) ?? "true");
+    let audioCtx = null;
+    const soundToggle = document.getElementById("sound-toggle");
+
+    function getAudioContext() {
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (AudioContextClass) audioCtx = new AudioContextClass();
+      }
+      if (audioCtx && audioCtx.state === "suspended") {
+        audioCtx.resume();
+      }
+      return audioCtx;
+    }
+
+    function playChime() {
+      if (!soundEnabled) return;
+      const ctx = getAudioContext();
+      if (!ctx) return;
+
+      const notes = [523.25, 659.25, 783.99, 1046.5];
+      const now = ctx.currentTime;
+
+      notes.forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freq, now + idx * 0.14);
+
+        gain.gain.setValueAtTime(0.0001, now + idx * 0.14);
+        gain.gain.exponentialRampToValueAtTime(0.18, now + idx * 0.14 + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.14 + 0.55);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+
+        osc.start(now + idx * 0.14);
+        osc.stop(now + idx * 0.14 + 0.6);
+      });
+    }
+
+    function updateSoundButton() {
+      soundToggle.textContent = soundEnabled ? "🔔 เสียงเปิด" : "🔕 ปิดเสียง";
+      soundToggle.classList.toggle("muted", !soundEnabled);
+    }
+
+    soundToggle.addEventListener("click", () => {
+      soundEnabled = !soundEnabled;
+      localStorage.setItem(SOUND_KEY, JSON.stringify(soundEnabled));
+      updateSoundButton();
+      if (soundEnabled) {
+        playChime();
+      }
+    });
+
+    updateSoundButton();
+
     // --- Pomodoro Timer ---
     let totalSeconds = 25 * 60;
     let remainingSeconds = totalSeconds;
@@ -458,7 +547,9 @@
     function renderTimer() {
       const m = String(Math.floor(remainingSeconds / 60)).padStart(2, "0");
       const s = String(remainingSeconds % 60).padStart(2, "0");
-      timerDisplay.textContent = `${m}:${s}`;
+      const formatted = `${m}:${s}`;
+      timerDisplay.textContent = formatted;
+      document.title = timerId ? `${formatted} · Nolife Focus Hub` : "Nolife Focus Hub";
       const pct = totalSeconds > 0 ? (remainingSeconds / totalSeconds) * 100 : 0;
       progressFill.style.width = `${pct}%`;
     }
@@ -468,9 +559,11 @@
       timerId = null;
       startBtn.textContent = "เริ่มจับเวลา";
       timerStatus.textContent = "พักชั่วคราว";
+      renderTimer();
     }
 
     startBtn.addEventListener("click", () => {
+      getAudioContext();
       if (timerId) {
         stopTimer();
         return;
@@ -486,8 +579,11 @@
           timerId = null;
           startBtn.textContent = "เริ่มใหม่";
           timerStatus.textContent = "ครบเวลาแล้ว!";
+          document.title = "⏰ ครบเวลาแล้ว! · Nolife Focus Hub";
+          playChime();
         }
       }, 1000);
+      renderTimer();
     });
 
     resetBtn.addEventListener("click", () => {
